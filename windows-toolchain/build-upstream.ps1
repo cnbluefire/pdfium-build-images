@@ -11,6 +11,7 @@ if (!$gitExecutable) { throw 'MinGit executable was not found in the toolchain i
 $env:Path = "$($gitExecutable.Directory.FullName);$env:Path"
 $env:DEPOT_TOOLS_UPDATE = '0'
 $env:DEPOT_TOOLS_WIN_TOOLCHAIN = '0'
+$env:vs2026_install = 'C:\BuildTools'
 $source = 'C:\work\pdfium'
 
 New-Item -ItemType Directory -Force C:\work, C:\cache, $Output | Out-Null
