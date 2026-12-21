@@ -60,8 +60,6 @@ icu_use_data_file = false
 symbol_level = 1
 v8_symbol_level = 0
 treat_warnings_as_errors = false
-clang_base_path = "C:/pdfium-toolchain/clang"
-rust_sysroot_absolute = "C:/pdfium-toolchain/rust"
 '@ | Set-Content -Encoding ascii $argsPath
 
 $gn = 'C:\pdfium-toolchain\bin\gn.exe'
