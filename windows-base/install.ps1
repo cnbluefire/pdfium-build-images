@@ -25,7 +25,7 @@ Remove-Item $vsInstaller -Force
 
 $sdkInstaller = 'C:\winsdksetup.exe'
 Get-MicrosoftInstaller 'https://go.microsoft.com/fwlink/?linkid=2370315' $sdkInstaller
-$sdkArguments = '/quiet /norestart /features OptionId.DesktopCPPx86 OptionId.DesktopCPPx64 /log C:\winsdk.log'
+$sdkArguments = '/quiet /norestart /features OptionId.DesktopCPPx86 OptionId.DesktopCPPx64 OptionId.WindowsDesktopDebuggers /log C:\winsdk.log'
 $sdkProcess = Start-Process $sdkInstaller -ArgumentList $sdkArguments -Wait -PassThru
 if ($sdkProcess.ExitCode -notin 0, 3010) {
     Get-Content C:\winsdk.log -Tail 40
