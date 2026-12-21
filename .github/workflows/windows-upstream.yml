@@ -66,6 +66,7 @@ jobs:
 
   compile-upstream:
     needs: build-toolchain-image
+    if: ${{ always() && needs.build-toolchain-image.result == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 360
     steps:
