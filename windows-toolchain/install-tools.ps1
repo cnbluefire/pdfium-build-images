@@ -1,5 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $manifest = Get-Content C:\toolchain-manifest.json -Raw | ConvertFrom-Json
+$gitExecutable = Get-ChildItem C:\tools\mingit -Recurse -File -Filter git.exe | Select-Object -First 1
+if (!$gitExecutable) { throw 'MinGit executable was not found in the base image' }
+$env:Path = "$($gitExecutable.Directory.FullName);$env:Path"
 
 function Download-Verified([string]$Url, [string]$Path, [string]$Sha256) {
     curl.exe -fsSL --retry 3 --retry-delay 2 -o $Path $Url

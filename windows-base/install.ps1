@@ -54,10 +54,12 @@ if ($pythonProcess.ExitCode) { throw "Bootstrap Python installation returned $($
 Remove-Item $pythonInstaller -Force
 
 $pathEntries = @(
-    'C:\tools\mingit\cmd',
     'C:\Program Files\Python311',
     'C:\Program Files\Python311\Scripts'
 )
+$gitExecutable = Get-ChildItem C:\tools\mingit -Recurse -File -Filter git.exe | Select-Object -First 1
+if (!$gitExecutable) { throw 'MinGit executable was not installed' }
+$pathEntries = @($gitExecutable.Directory.FullName) + $pathEntries
 $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 [Environment]::SetEnvironmentVariable('Path', (($pathEntries -join ';') + ';' + $machinePath), 'Machine')
 

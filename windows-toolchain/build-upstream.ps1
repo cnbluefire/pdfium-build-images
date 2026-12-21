@@ -6,6 +6,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $env:Path = 'C:\pdfium-toolchain\bin;C:\pdfium-toolchain\python;C:\pdfium-toolchain\clang\bin;C:\pdfium-toolchain\rust\bin;C:\depot_tools;C:\tools\mingit\cmd;C:\Program Files\Python311;C:\Program Files\Python311\Scripts;' + $env:Path
+$gitExecutable = Get-ChildItem C:\tools\mingit -Recurse -File -Filter git.exe | Select-Object -First 1
+if (!$gitExecutable) { throw 'MinGit executable was not found in the toolchain image' }
+$env:Path = "$($gitExecutable.Directory.FullName);$env:Path"
 $source = 'C:\work\pdfium'
 
 New-Item -ItemType Directory -Force C:\work, C:\cache, $Output | Out-Null
