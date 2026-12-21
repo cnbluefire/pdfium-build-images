@@ -13,7 +13,7 @@ function Get-MicrosoftInstaller([string]$Url, [string]$Path) {
 if ($env:VS_CHANNEL -ne '18') { throw 'Only the VS 18 stable channel is supported' }
 
 $vsInstaller = 'C:\vs_buildtools.exe'
-$vsInstallPath = 'C:\Program Files\Microsoft Visual Studio\18\BuildTools'
+$vsInstallPath = 'C:\BuildTools'
 Get-MicrosoftInstaller 'https://aka.ms/vs/18/stable/vs_buildtools.exe' $vsInstaller
 $vsArguments = @(
     '--quiet', '--wait', '--norestart', '--nocache',
@@ -23,6 +23,11 @@ $vsArguments = @(
 $vsProcess = Start-Process $vsInstaller -ArgumentList $vsArguments -Wait -PassThru
 if ($vsProcess.ExitCode -notin 0, 3010) { throw "Build Tools installation returned $($vsProcess.ExitCode)" }
 Remove-Item $vsInstaller -Force
+
+$standardVsPath = 'C:\Program Files\Microsoft Visual Studio\18\BuildTools'
+New-Item -ItemType Directory -Force (Split-Path $standardVsPath) | Out-Null
+cmd.exe /c mklink /J "$standardVsPath" $vsInstallPath
+if ($LASTEXITCODE) { throw 'Unable to create the standard Visual Studio directory link' }
 
 $sdkInstaller = 'C:\winsdksetup.exe'
 Get-MicrosoftInstaller 'https://go.microsoft.com/fwlink/?linkid=2370315' $sdkInstaller
