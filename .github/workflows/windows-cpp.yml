@@ -1,0 +1,32 @@
+name: Windows C++ image probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Measure runner and install MSVC and Windows SDK inside Docker
+        run: |
+          Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors,TotalPhysicalMemory
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          docker build --isolation=process -t cpp-base:local -f cpp/Dockerfile.base cpp
+      - name: Build and execute a native x64 GDI probe in a derived image
+        run: |
+          docker build --isolation=process -t cpp-check:local -f cpp/Dockerfile.check cpp
+          if ($LASTEXITCODE) { throw 'C++ compilation failed' }
+          docker run --isolation=process --rm cpp-check:local C:\sample\check.exe
+      - name: Check disk usage
+        if: always()
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          docker image ls
+          docker system df
