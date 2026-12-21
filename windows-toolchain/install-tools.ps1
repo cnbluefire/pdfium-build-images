@@ -72,7 +72,14 @@ Extract-ToolArchive $libclangArchive 'C:\pdfium-toolchain\rust-libclang' 'libcla
 Remove-Item $libclangArchive -Force
 
 Copy-Item C:\toolchain-manifest.json C:\pdfium-toolchain\manifest.json -Force
+$chromiumPython = Get-ChildItem C:\pdfium-toolchain\python -Recurse -File |
+    Where-Object { $_.Name -in @('python.exe', 'python3.exe') } |
+    Select-Object -First 1
+if (!$chromiumPython) { throw 'Chromium Python executable was not installed' }
+$pythonCommand = "@echo off`r`n`"$($chromiumPython.FullName)`" %*`r`n"
+$pythonCommand | Set-Content -Encoding ascii C:\pdfium-toolchain\bin\python.cmd
+$pythonCommand | Set-Content -Encoding ascii C:\pdfium-toolchain\bin\python3.cmd
 Write-Host 'WINDOWS_TOOLCHAIN_IMAGE_OK'
 & C:\pdfium-toolchain\bin\gn.exe --version
 & C:\pdfium-toolchain\bin\ninja.exe --version
-& C:\pdfium-toolchain\python\python.exe --version
+& $chromiumPython.FullName --version

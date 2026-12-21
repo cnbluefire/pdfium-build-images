@@ -7,6 +7,11 @@ on:
         description: Public upstream PDFium commit
         required: true
         default: 2be387ab2df44893ceeafda0a692c20c48bad941
+      rebuild_base:
+        description: Rebuild the official VS and Windows SDK base snapshot
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +23,7 @@ env:
 
 jobs:
   build-base-image:
+    if: ${{ inputs.rebuild_base }}
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
@@ -37,6 +43,7 @@ jobs:
 
   build-toolchain-image:
     needs: build-base-image
+    if: ${{ always() && (needs.build-base-image.result == 'success' || needs.build-base-image.result == 'skipped') }}
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
