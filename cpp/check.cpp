@@ -3,6 +3,9 @@
 
 int main() {
     static_assert(sizeof(void*) == 8, "Expected x64");
+    if (!FindResource(nullptr, MAKEINTRESOURCE(1), RT_RCDATA)) {
+        return 2;
+    }
     HDC context = CreateCompatibleDC(nullptr);
     if (!context || !DeleteDC(context)) {
         return 1;

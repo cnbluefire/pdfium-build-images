@@ -1,8 +1,5 @@
 # escape=`
 FROM cpp-base:local
 WORKDIR C:\sample
-COPY check.cpp .
-RUN call C:\BuildTools\VC\Auxiliary\Build\vcvarsall.bat amd64 10.0.26100.0 `
-    && where rc.exe `
-    && cl.exe /EHsc /MT /Zi check.cpp gdi32.lib /link /DEBUG:FULL /PDB:check.pdb `
-    && dir check.pdb
+COPY check.cpp check.rc check.cmd ./
+RUN check.cmd

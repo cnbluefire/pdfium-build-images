@@ -1,4 +1,6 @@
 # escape=`
 FROM mcr.microsoft.com/dotnet/framework/runtime:4.8-windowsservercore-ltsc2022
+ARG VS_YEAR=2026
+ENV VS_YEAR=${VS_YEAR}
 COPY install.ps1 C:/install.ps1
 RUN powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\install.ps1

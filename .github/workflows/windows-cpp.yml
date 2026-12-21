@@ -2,6 +2,12 @@ name: Windows C++ image probe
 
 on:
   workflow_dispatch:
+    inputs:
+      toolchain:
+        description: Build Tools and SDK pairing
+        type: choice
+        options: ['2026', '2022']
+        default: '2026'
 
 permissions:
   contents: read
@@ -18,7 +24,7 @@ jobs:
         run: |
           Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors,TotalPhysicalMemory
           Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
-          docker build --isolation=process -t cpp-base:local -f cpp/Dockerfile.base cpp
+          docker build --isolation=process --build-arg "VS_YEAR=${{ inputs.toolchain }}" -t cpp-base:local -f cpp/Dockerfile.base cpp
       - name: Build and execute a native x64 GDI probe in a derived image
         run: |
           docker build --isolation=process -t cpp-check:local -f cpp/Dockerfile.check cpp
