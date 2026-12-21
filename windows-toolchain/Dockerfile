@@ -10,4 +10,4 @@ COPY build-upstream.ps1 C:/build-upstream.ps1
 ENV PATH="C:\pdfium-toolchain\bin;C:\pdfium-toolchain\python;C:\depot_tools;C:\tools\mingit\cmd;C:\Program Files\Python311;C:\Program Files\Python311\Scripts;C:\BuildTools\VC\Tools\Llvm\x64\bin;${PATH}"
 
 WORKDIR C:\work
-ENTRYPOINT ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\build-upstream.ps1"]
+ENTRYPOINT ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:/build-upstream.ps1"]

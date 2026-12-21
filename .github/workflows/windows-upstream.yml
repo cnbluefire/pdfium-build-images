@@ -103,6 +103,11 @@ jobs:
       - name: Pull the PDFium toolchain snapshot
         shell: pwsh
         run: docker pull $env:TOOLCHAIN_IMAGE
+      - name: Inspect the PDFium container entrypoint
+        shell: pwsh
+        run: |
+          docker run --isolation=process --rm --entrypoint powershell.exe $env:TOOLCHAIN_IMAGE `
+            -NoProfile -Command "Get-Item C:\build-upstream.ps1; Get-Command powershell.exe"
       - name: Compile public unpatched PDFium with V8
         shell: pwsh
         run: |
