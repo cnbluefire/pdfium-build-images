@@ -20,11 +20,14 @@ Both reported Docker 29.7.2 with `windowsfilter` at `C:\ProgramData\docker` and 
 ## Windows C++ image probe
 
 ```sh
-gh workflow run windows-cpp.yml
+gh workflow run windows-cpp.yml -f toolchain=2026
+gh workflow run windows-cpp.yml -f toolchain=2022
 ```
 
-This separate experiment uses the previous Windows native baseline (Build Tools 2022 and Windows SDK 26100), not the current Chromium defaults. The build uses the Microsoft installer inside a Windows container, not the host's Visual Studio installation. The derived image must compile and link an x64 executable with GDI and produce a PDB. A fresh container must run that executable and create and release a GDI device context.
+Both options use `windows-2022` and .NET Framework 4.8 on Server Core LTSC 2022. Microsoft installers run inside Docker, not on the host. The current probe checks the selected SDK, compiles a resource, links it into a native x64 executable with GDI and produces a PDB. A fresh container must find that resource and create and release a GDI device context.
+
+**2026 (default):** The [hosted run](https://github.com/cnbluefire/pdfium-build-images/actions/runs/50775995518) passed in 6m08s with VS 18.0, MSVC 14.52.37025, compiler 19.52.37032 and SDK `10.0.28000.0`. The [standalone SDK installer](https://go.microsoft.com/fwlink/?linkid=2370315) supplied `rc.exe` version `10.0.28000.2270`. Docker reported 9.67 GB for the tools image and 9.69 GB for its test derivative. PDB size: 7,172,096 bytes. Runtime output: `GDI OK; MSVC 195237032`. The VS 18 stable channel can change; this is not a byte-for-byte reconstruction of Chromium's packaged toolchain.
 
 [Successful hosted run](https://github.com/cnbluefire/pdfium-build-images/actions/runs/50774260615): 5m55s on `windows-2022` with 4 logical processors and 16 GiB RAM. Docker reported 5.46 GB for the cached .NET Framework 4.8 runtime, 10 GB for `cpp-base` and 10.1 GB for `cpp-check` (shared layers, not additive). C: free space went from 76.6 to 72.2 GiB. Installed MSVC directory `14.44.35207`, compiler `19.44.35230`, SDK `10.0.26100.0`. The probe found x64 `rc.exe`, produced a 7,090,176-byte PDB and printed `GDI OK; MSVC 194435230`.
 
-These probes establish native container build capability, not compatibility with VS 2026, SDK 28000, the complete Chromium toolchain or PDFium/V8. They do not test registry publication.
+These probes establish native container build capability, not compatibility with the complete Chromium toolchain or PDFium/V8. They do not test registry publication.
