@@ -43,7 +43,8 @@ if ($LASTEXITCODE) { throw 'PDFium and DEPS sync failed' }
 gclient.bat runhooks
 if ($LASTEXITCODE) { throw 'PDFium hooks failed' }
 
-$argsPath = 'C:\work\args.gn'
+$argsPath = 'C:\work\out\args.gn'
+New-Item -ItemType Directory -Force C:\work\out | Out-Null
 @'
 is_debug = false
 target_os = "win"
@@ -64,8 +65,7 @@ treat_warnings_as_errors = false
 
 $gn = 'C:\pdfium-toolchain\bin\gn.exe'
 $ninja = 'C:\pdfium-toolchain\bin\ninja.exe'
-$gnArgs = Get-Content $argsPath -Raw
-& $gn gen C:\work\out "--root=$source" "--args=$gnArgs"
+& $gn gen C:\work\out "--root=$source"
 if ($LASTEXITCODE) { throw 'GN generation failed' }
 & $ninja -C C:\work\out pdfium
 if ($LASTEXITCODE) { throw 'PDFium build failed' }
