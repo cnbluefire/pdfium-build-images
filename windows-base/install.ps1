@@ -13,10 +13,11 @@ function Get-MicrosoftInstaller([string]$Url, [string]$Path) {
 if ($env:VS_CHANNEL -ne '18') { throw 'Only the VS 18 stable channel is supported' }
 
 $vsInstaller = 'C:\vs_buildtools.exe'
+$vsInstallPath = 'C:\Program Files\Microsoft Visual Studio\18\BuildTools'
 Get-MicrosoftInstaller 'https://aka.ms/vs/18/stable/vs_buildtools.exe' $vsInstaller
 $vsArguments = @(
     '--quiet', '--wait', '--norestart', '--nocache',
-    '--installPath', 'C:\BuildTools',
+    '--installPath', $vsInstallPath,
     '--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64'
 )
 $vsProcess = Start-Process $vsInstaller -ArgumentList $vsArguments -Wait -PassThru
@@ -33,7 +34,7 @@ if ($sdkProcess.ExitCode -notin 0, 3010) {
 }
 Remove-Item $sdkInstaller -Force
 
-$msvcRoot = 'C:\BuildTools\VC\Tools\MSVC'
+$msvcRoot = "$vsInstallPath\VC\Tools\MSVC"
 $sdkRoot = 'C:\Program Files (x86)\Windows Kits\10'
 if (!(Test-Path $msvcRoot)) { throw 'MSVC was not installed' }
 if (!(Test-Path "$sdkRoot\Include\10.0.28000.0")) { throw 'Windows SDK 10.0.28000.0 was not installed' }
