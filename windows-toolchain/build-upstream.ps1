@@ -53,6 +53,7 @@ is_component_build = true
 pdf_is_standalone = true
 pdf_enable_v8 = true
 pdf_enable_xfa = false
+enable_rust = true
 v8_enable_lite_mode = true
 v8_monolithic = true
 v8_monolithic_for_shared_library = true
