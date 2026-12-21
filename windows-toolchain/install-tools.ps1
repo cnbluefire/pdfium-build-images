@@ -11,8 +11,19 @@ function Download-Verified([string]$Url, [string]$Path, [string]$Sha256) {
 function Extract-ToolArchive([string]$Archive, [string]$Destination, [string]$Probe) {
     $staging = Join-Path $env:TEMP ([Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $staging, $Destination | Out-Null
-    tar.exe -xf $Archive -C $staging
+    $extractor = Join-Path $env:TEMP 'extract_tar_xz.py'
+    @'
+import lzma
+import sys
+import tarfile
+
+with lzma.open(sys.argv[1]) as compressed:
+    with tarfile.open(fileobj=compressed, mode='r:') as archive:
+        archive.extractall(sys.argv[2])
+'@ | Set-Content -Encoding ascii $extractor
+    & 'C:\Program Files\Python311\python.exe' $extractor $Archive $staging
     if ($LASTEXITCODE) { throw "Unable to extract $Archive" }
+    Remove-Item $extractor -Force
     $probeFile = Get-ChildItem $staging -Recurse -File -Filter $Probe | Select-Object -First 1
     if (!$probeFile) { throw "Archive $Archive does not contain $Probe" }
     $toolRoot = $probeFile.Directory.Parent.FullName
