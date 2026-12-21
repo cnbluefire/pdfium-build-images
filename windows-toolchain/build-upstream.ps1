@@ -9,6 +9,7 @@ $env:Path = 'C:\pdfium-toolchain\bin;C:\pdfium-toolchain\python;C:\pdfium-toolch
 $gitExecutable = Get-ChildItem C:\tools\mingit -Recurse -File -Filter git.exe | Select-Object -First 1
 if (!$gitExecutable) { throw 'MinGit executable was not found in the toolchain image' }
 $env:Path = "$($gitExecutable.Directory.FullName);$env:Path"
+$env:DEPOT_TOOLS_UPDATE = '0'
 $source = 'C:\work\pdfium'
 
 New-Item -ItemType Directory -Force C:\work, C:\cache, $Output | Out-Null

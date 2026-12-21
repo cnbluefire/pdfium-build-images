@@ -1,8 +1,20 @@
 $ErrorActionPreference = 'Stop'
 $manifest = Get-Content C:\toolchain-manifest.json -Raw | ConvertFrom-Json
-$gitExecutable = Get-ChildItem C:\tools\mingit -Recurse -File -Filter git.exe | Select-Object -First 1
+$gitHome = 'C:\tools\mingit'
+$gitCommand = Get-ChildItem $gitHome -Recurse -File -Filter git.exe |
+    Where-Object { $_.Directory.Name -eq 'cmd' } |
+    Select-Object -First 1
+if ($gitCommand -and $gitCommand.Directory.Parent.FullName -ne $gitHome) {
+    $nestedGitHome = $gitCommand.Directory.Parent.FullName
+    Get-ChildItem $nestedGitHome -Force | Move-Item -Destination $gitHome -Force
+    Remove-Item $nestedGitHome -Recurse -Force
+}
+$gitExecutable = Get-ChildItem $gitHome -Recurse -File -Filter git.exe |
+    Where-Object { $_.Directory.Name -eq 'cmd' } |
+    Select-Object -First 1
 if (!$gitExecutable) { throw 'MinGit executable was not found in the base image' }
-$env:Path = "$($gitExecutable.Directory.FullName);$env:Path"
+$env:Path = "$($gitExecutable.Directory.FullName);$gitHome\usr\bin;$env:Path"
+$env:DEPOT_TOOLS_UPDATE = '0'
 
 function Download-Verified([string]$Url, [string]$Path, [string]$Sha256) {
     curl.exe -fsSL --retry 3 --retry-delay 2 -o $Path $Url
