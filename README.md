@@ -31,3 +31,11 @@ Both options use `windows-2022` and .NET Framework 4.8 on Server Core LTSC 2022.
 [Successful hosted run](https://github.com/cnbluefire/pdfium-build-images/actions/runs/50774260615): 5m55s on `windows-2022` with 4 logical processors and 16 GiB RAM. Docker reported 5.46 GB for the cached .NET Framework 4.8 runtime, 10 GB for `cpp-base` and 10.1 GB for `cpp-check` (shared layers, not additive). C: free space went from 76.6 to 72.2 GiB. Installed MSVC directory `14.44.35207`, compiler `19.44.35230`, SDK `10.0.26100.0`. The probe found x64 `rc.exe`, produced a 7,090,176-byte PDB and printed `GDI OK; MSVC 194435230`.
 
 These probes establish native container build capability, not compatibility with the complete Chromium toolchain or PDFium/V8. They do not test registry publication.
+
+## PDFium Windows build layers
+
+`windows-base` creates the first snapshot directly from the official Microsoft installers. It installs the VS 18 Build Tools C++ workload, Windows SDK 10.0.28000.0, MinGit and bootstrap Python inside the image build.
+
+`windows-toolchain` is built from that snapshot. It checks out the `depot_tools` revision from PDFium `DEPS`, installs the matching Chromium Python, GN and Ninja CIPD packages, and verifies the PDFium Clang, Rust and Rust Libclang archives by SHA-256.
+
+The `windows-upstream.yml` workflow builds both layers, pulls the toolchain snapshot in a fresh job, downloads only public upstream PDFium and its `DEPS`, and produces `pdfium.dll`, `pdfium.dll.pdb` and the toolchain manifest. The repository checkout is the only workflow source tree. No compatibility-layer source, private patch, license file or private test is included in either Docker build context.

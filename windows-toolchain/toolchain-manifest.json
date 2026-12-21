@@ -1,0 +1,12 @@
+{
+  "depot_tools_revision": "881ff4938c26c8932052db90070dc5af6f1924bd",
+  "gn_version": "git_revision:16431d5a5a73417e5722db394afe4cc5d12b7892",
+  "ninja_version": "version:3@1.12.1.chromium.4",
+  "cpython3_version": "version:3@3.11.9.chromium.39",
+  "clang_archive": "Win/clang-llvmorg-24-init-22876-g87a9299d-3.tar.xz",
+  "clang_sha256": "b2671cbcef618e4d645d0009434707c3a7c4551b2ffc950a890b7df0b2903497",
+  "rust_archive": "Win/rust-toolchain-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d.tar.xz",
+  "rust_sha256": "864041dcd85670f93b3a74246bc262981e16520e73d43b907afdaed212026238",
+  "rust_libclang_archive": "Win/rust-libclang-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d.tar.xz",
+  "rust_libclang_sha256": "9d15ffa27df6f62a2ab1603934e8a8e97a016290ae588a37bf756182994e9d70"
+}
