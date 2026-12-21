@@ -10,6 +10,7 @@ $gitExecutable = Get-ChildItem C:\tools\mingit -Recurse -File -Filter git.exe | 
 if (!$gitExecutable) { throw 'MinGit executable was not found in the toolchain image' }
 $env:Path = "$($gitExecutable.Directory.FullName);$env:Path"
 $env:DEPOT_TOOLS_UPDATE = '0'
+$env:DEPOT_TOOLS_WIN_TOOLCHAIN = '0'
 $source = 'C:\work\pdfium'
 
 New-Item -ItemType Directory -Force C:\work, C:\cache, $Output | Out-Null
