@@ -1,0 +1,64 @@
+name: Build image and compile upstream PDFium with V8
+
+on:
+  workflow_dispatch:
+    inputs:
+      pdfium_revision:
+        description: Public upstream PDFium commit
+        required: true
+        default: 2be387ab2df44893ceeafda0a692c20c48bad941
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/cnbluefire/pdfium-build-images/windows-upstream-tools:vs18-sdk28000
+
+jobs:
+  build-image:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Login to GHCR
+        shell: pwsh
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u cnbluefire --password-stdin
+      - name: Build and publish Windows build image
+        shell: pwsh
+        run: |
+          docker build --isolation=process -t $env:IMAGE windows-upstream
+          if ($LASTEXITCODE) { throw 'Windows build image failed' }
+          docker push $env:IMAGE
+          if ($LASTEXITCODE) { throw 'Windows build image push failed' }
+
+  compile-upstream:
+    needs: build-image
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - name: Login to GHCR
+        shell: pwsh
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u cnbluefire --password-stdin
+      - name: Pull the published Windows build image
+        shell: pwsh
+        run: docker pull $env:IMAGE
+      - name: Compile public unpatched PDFium with V8
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\pdfium-upstream-output" | Out-Null
+          docker run --isolation=process --rm `
+            --mount "type=volume,source=pdfium-upstream-work,target=C:\work" `
+            --mount "type=volume,source=pdfium-upstream-cache,target=C:\cache" `
+            --mount "type=bind,source=$env:RUNNER_TEMP\pdfium-upstream-output,target=C:\out" `
+            $env:IMAGE -PdfiumRevision '${{ inputs.pdfium_revision }}'
+          if ($LASTEXITCODE) { throw 'Unpatched upstream PDFium/V8 build failed' }
+      - name: Verify output
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\pdfium-upstream-output" -Force
+          Get-FileHash "$env:RUNNER_TEMP\pdfium-upstream-output\*"
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          docker system df
