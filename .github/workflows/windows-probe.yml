@@ -2,10 +2,6 @@ name: Windows container probe
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/windows-probe.yml
-      - probe/**
 
 permissions:
   contents: read
@@ -21,14 +17,14 @@ jobs:
     env:
       BASE_IMAGE: mcr.microsoft.com/dotnet/framework/runtime:4.8.1-windowsservercore-ltsc${{ matrix.year }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - name: Inspect host and Windows daemon
         shell: pwsh
         run: |
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
-          Get-CimInstance Win32_ComputerSystem | Select-Object NumberOfLogicalProcessors,TotalPhysicalMemory
+          Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors,TotalPhysicalMemory
           Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
           Get-Service docker -ErrorAction SilentlyContinue
           docker version
