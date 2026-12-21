@@ -1,0 +1,64 @@
+name: Windows container probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/windows-probe.yml
+      - probe/**
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        year: ['2022', '2025']
+    runs-on: windows-${{ matrix.year }}
+    timeout-minutes: 25
+    env:
+      BASE_IMAGE: mcr.microsoft.com/dotnet/framework/runtime:4.8.1-windowsservercore-ltsc${{ matrix.year }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect host and Windows daemon
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber
+          Get-CimInstance Win32_ComputerSystem | Select-Object NumberOfLogicalProcessors,TotalPhysicalMemory
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          Get-Service docker -ErrorAction SilentlyContinue
+          docker version
+          if ($LASTEXITCODE) { throw 'Docker daemon unavailable' }
+          docker info --format 'OS={{.OSType}} arch={{.Architecture}} root={{.DockerRootDir}} driver={{.Driver}}'
+          if ((docker info --format '{{.OSType}}') -ne 'windows') { throw 'Windows daemon required' }
+          docker image ls
+          docker compose version
+      - name: Pull matching Server Core runtime
+        run: docker pull $env:BASE_IMAGE
+      - name: Build base and derived images
+        run: |
+          docker build --isolation=process --build-arg "BASE_IMAGE=$env:BASE_IMAGE" -t probe-base:local -f probe/Dockerfile.base probe
+          if ($LASTEXITCODE) { throw 'Base build failed' }
+          docker build --isolation=process -t probe-tools:local -f probe/Dockerfile.tools probe
+          if ($LASTEXITCODE) { throw 'Derived build failed' }
+          docker image ls
+      - name: Check read-only source, output and persistent cache across containers
+        run: |
+          $output = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\probe-output"
+          $mounts = @('--mount', "type=bind,source=$PWD\probe,target=C:\input,readonly",
+                      '--mount', "type=bind,source=$output,target=C:\output",
+                      '--mount', 'type=volume,source=probe-cache,target=C:\cache')
+          foreach ($round in 1,2) {
+            docker run --rm --isolation=process @mounts probe-tools:local powershell.exe -NoProfile -File C:\input\verify.ps1 $round
+            if ($LASTEXITCODE) { throw "Container $round failed" }
+            if ((Get-Content "$output\result.txt") -ne "probe-$round") { throw 'Incorrect output' }
+          }
+      - name: Report remaining capacity
+        if: always()
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          docker system df

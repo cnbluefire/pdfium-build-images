@@ -1,0 +1,3 @@
+FROM probe-base:local
+COPY Hello.cs C:/tools/Hello.cs
+RUN C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:C:\tools\hello.exe C:\tools\Hello.cs
