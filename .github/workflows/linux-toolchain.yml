@@ -46,14 +46,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Login to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u cnbluefire --password-stdin
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build and publish Linux toolchain image
         run: |
           tag="pdfium-${REVISION:0:12}"
-          docker build \
+          docker buildx build --push \
             --build-arg "PDFIUM_REVISION=$REVISION" \
             -t "$IMAGE:$tag" \
+            -t "$IMAGE:latest" \
             linux-toolchain
-          docker push "$IMAGE:$tag"
-          docker tag "$IMAGE:$tag" "$IMAGE:latest"
-          docker push "$IMAGE:latest"
