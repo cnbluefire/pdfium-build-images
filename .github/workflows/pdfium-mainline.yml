@@ -41,6 +41,20 @@ jobs:
       - name: Fetch PDFium mainline
         shell: bash
         run: git clone --depth=1 https://pdfium.googlesource.com/pdfium.git "$RUNNER_TEMP/pdfium"
+      - name: Fetch the DEPS-selected Chromium build repository
+        shell: bash
+        run: |
+          build_revision=$(python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          text = (Path(os.environ["RUNNER_TEMP"]) / "pdfium" / "DEPS").read_text()
+          print(re.search(r"['\"]build_revision['\"]\s*:\s*['\"]([^'\"]+)", text).group(1))
+          PY
+          )
+          git clone --no-checkout --filter=blob:none https://chromium.googlesource.com/chromium/src/build.git "$RUNNER_TEMP/chromium-build"
+          git -C "$RUNNER_TEMP/chromium-build" fetch --depth=1 origin "$build_revision"
+          git -C "$RUNNER_TEMP/chromium-build" checkout --force FETCH_HEAD
       - name: Read DEPS and compare the toolchain fingerprint
         id: read
         shell: bash
@@ -53,6 +67,7 @@ jobs:
           fi
           python3 .github/scripts/read-pdfium-mainline.py \
             --source "$RUNNER_TEMP/pdfium" \
+            --build-source "$RUNNER_TEMP/chromium-build" \
             --current-record versions/pdfium-mainline.json \
             --output "$RUNNER_TEMP/pdfium-mainline.json" \
             --manifest-output "$RUNNER_TEMP/toolchain-manifest.json" \

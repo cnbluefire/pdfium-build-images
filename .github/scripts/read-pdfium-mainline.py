@@ -48,7 +48,7 @@ def read_vs_toolchain(source):
     }
 
 
-def mainline_state(source, revision):
+def mainline_state(source, build_source, revision):
     deps = (source / "DEPS").read_text(encoding="utf-8")
     clang = gcs_object(deps, r"Win/clang-")
     rust = gcs_object(deps, r"Win/rust-toolchain-")
@@ -65,7 +65,7 @@ def mainline_state(source, revision):
         "rust_libclang_archive": rust_libclang["archive"],
         "rust_libclang_sha256": rust_libclang["sha256"],
     }
-    base = read_vs_toolchain(source)
+    base = read_vs_toolchain(build_source)
     fingerprint_input = {"base": base, "toolchain": toolchain}
     fingerprint = hashlib.sha256(
         json.dumps(fingerprint_input, sort_keys=True, separators=(",", ":")).encode()
@@ -90,6 +90,7 @@ def git_revision(source):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--build-source", type=Path, required=True)
     parser.add_argument("--current-record", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--manifest-output", type=Path, required=True)
@@ -97,7 +98,7 @@ def main():
     args = parser.parse_args()
 
     revision = git_revision(args.source)
-    state = mainline_state(args.source, revision)
+    state = mainline_state(args.source, args.build_source, revision)
     current = {}
     if args.current_record.exists():
         current = json.loads(args.current_record.read_text(encoding="utf-8"))
