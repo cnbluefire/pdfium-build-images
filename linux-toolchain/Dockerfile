@@ -7,7 +7,7 @@ ENV DEPOT_TOOLS_UPDATE=0 \
 
 RUN test -n "$PDFIUM_REVISION"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    aria2 binutils ca-certificates curl file git g++ make ninja-build patch \
+    aria2 binutils ca-certificates curl file git g++ make ninja-build patch pkg-config \
     python3 rsync xz-utils zip unzip \
     && rm -rf /var/lib/apt/lists/*
 
