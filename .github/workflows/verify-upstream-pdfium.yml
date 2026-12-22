@@ -1,0 +1,69 @@
+name: Verify unpatched upstream PDFium with published Windows toolchain
+
+on:
+  workflow_dispatch:
+    inputs:
+      pdfium_revision:
+        description: Public upstream PDFium commit
+        required: true
+        type: string
+      toolchain_image:
+        description: Published Windows toolchain image
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  compile-upstream:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - name: Wait for Docker engine
+        shell: pwsh
+        run: |
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            docker info *> $null
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 5
+          }
+          throw 'Docker engine did not become ready'
+      - name: Login to GHCR
+        shell: pwsh
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u cnbluefire --password-stdin
+      - name: Pull the published Windows toolchain image
+        shell: pwsh
+        env:
+          TOOLCHAIN_IMAGE: ${{ inputs.toolchain_image }}
+        run: docker pull $env:TOOLCHAIN_IMAGE
+      - name: Compile public unpatched PDFium with V8
+        shell: pwsh
+        env:
+          TOOLCHAIN_IMAGE: ${{ inputs.toolchain_image }}
+          PDFIUM_REVISION: ${{ inputs.pdfium_revision }}
+        run: |
+          $output = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\pdfium-upstream-output"
+          docker run --isolation=process --rm `
+            --mount "type=volume,source=pdfium-upstream-work,target=C:\work" `
+            --mount "type=volume,source=pdfium-upstream-cache,target=C:\cache" `
+            --mount "type=bind,source=$output,target=C:\out" `
+            $env:TOOLCHAIN_IMAGE -PdfiumRevision $env:PDFIUM_REVISION
+          if ($LASTEXITCODE) { throw 'Unpatched upstream PDFium/V8 build failed' }
+      - name: Verify output and disk usage
+        shell: pwsh
+        run: |
+          foreach ($file in 'pdfium.dll', 'pdfium.dll.pdb', 'toolchain-manifest.json') {
+            $artifact = Get-Item -ErrorAction Stop "$env:RUNNER_TEMP\pdfium-upstream-output\$file"
+            if ($artifact.Length -eq 0) { throw "Empty output: $file" }
+          }
+          Get-ChildItem "$env:RUNNER_TEMP\pdfium-upstream-output" -Force
+          Get-FileHash "$env:RUNNER_TEMP\pdfium-upstream-output\*"
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+          docker system df
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-pdfium-windows-x64
+          path: ${{ runner.temp }}/pdfium-upstream-output/
+          if-no-files-found: error
