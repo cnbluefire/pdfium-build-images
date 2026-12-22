@@ -29,7 +29,13 @@ def gcs_object(text, pattern):
 
 
 def read_vs_toolchain(source):
-    text = (source / "build" / "vs_toolchain.py").read_text(encoding="utf-8")
+    toolchain_path = source / "vs_toolchain.py"
+    if not toolchain_path.exists():
+        toolchain_path = source / "build" / "vs_toolchain.py"
+    setup_path = source / "toolchain" / "win" / "setup_toolchain.py"
+    if not setup_path.exists():
+        setup_path = source / "build" / "toolchain" / "win" / "setup_toolchain.py"
+    text = toolchain_path.read_text(encoding="utf-8")
     sdk = re.search(r"^SDK_VERSION\s*=\s*['\"]([^'\"]+)", text, re.MULTILINE)
     version = re.search(
         r"\('([0-9]{4})',\s*'([0-9]+(?:\.[0-9]+)?)'\)", text
@@ -42,8 +48,7 @@ def read_vs_toolchain(source):
         "windows_sdk_version": sdk.group(1),
         "vs_toolchain_sha256": hashlib.sha256(text.encode()).hexdigest(),
         "setup_toolchain_sha256": hashlib.sha256(
-            (source / "build" / "toolchain" / "win" / "setup_toolchain.py")
-            .read_bytes()
+            setup_path.read_bytes()
         ).hexdigest(),
     }
 
