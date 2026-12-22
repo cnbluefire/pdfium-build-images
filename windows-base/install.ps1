@@ -10,11 +10,13 @@ function Get-MicrosoftInstaller([string]$Url, [string]$Path) {
     Get-FileHash $Path -Algorithm SHA256
 }
 
-if ($env:VS_CHANNEL -ne '18') { throw 'Only the VS 18 stable channel is supported' }
+$vsChannel = if ($env:VS_CHANNEL) { $env:VS_CHANNEL } else { '18' }
+$vsYear = if ($env:VS_YEAR) { $env:VS_YEAR } else { '2026' }
+$windowsSdkVersion = if ($env:WINDOWS_SDK_VERSION) { $env:WINDOWS_SDK_VERSION } else { '10.0.28000.0' }
 
 $vsInstaller = 'C:\vs_buildtools.exe'
 $vsInstallPath = 'C:\BuildTools'
-Get-MicrosoftInstaller 'https://aka.ms/vs/18/stable/vs_buildtools.exe' $vsInstaller
+Get-MicrosoftInstaller "https://aka.ms/vs/$vsChannel/stable/vs_buildtools.exe" $vsInstaller
 $vsArguments = @(
     '--quiet', '--wait', '--norestart', '--nocache',
     '--installPath', $vsInstallPath,
@@ -24,7 +26,7 @@ $vsProcess = Start-Process $vsInstaller -ArgumentList $vsArguments -Wait -PassTh
 if ($vsProcess.ExitCode -notin 0, 3010) { throw "Build Tools installation returned $($vsProcess.ExitCode)" }
 Remove-Item $vsInstaller -Force
 
-$standardVsPath = 'C:\Program Files\Microsoft Visual Studio\18\BuildTools'
+$standardVsPath = "C:\Program Files\Microsoft Visual Studio\$vsChannel\BuildTools"
 New-Item -ItemType Directory -Force (Split-Path $standardVsPath) | Out-Null
 cmd.exe /c mklink /J "$standardVsPath" $vsInstallPath
 if ($LASTEXITCODE) { throw 'Unable to create the standard Visual Studio directory link' }
@@ -42,8 +44,8 @@ Remove-Item $sdkInstaller -Force
 $msvcRoot = "$vsInstallPath\VC\Tools\MSVC"
 $sdkRoot = 'C:\Program Files (x86)\Windows Kits\10'
 if (!(Test-Path $msvcRoot)) { throw 'MSVC was not installed' }
-if (!(Test-Path "$sdkRoot\Include\10.0.28000.0")) { throw 'Windows SDK 10.0.28000.0 was not installed' }
-if (!(Test-Path "$sdkRoot\bin\10.0.28000.0\x64\rc.exe")) { throw 'Windows SDK resource compiler was not installed' }
+if (!(Test-Path "$sdkRoot\Include\$windowsSdkVersion")) { throw "Windows SDK $windowsSdkVersion was not installed" }
+if (!(Test-Path "$sdkRoot\bin\$windowsSdkVersion\x64\rc.exe")) { throw "Windows SDK resource compiler $windowsSdkVersion was not installed" }
 
 New-Item -ItemType Directory -Force C:\tools | Out-Null
 $gitArchive = 'C:\mingit.zip'
@@ -72,4 +74,4 @@ $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 New-Item -ItemType Directory -Force C:\cache, C:\out | Out-Null
 Write-Host 'WINDOWS_BASE_IMAGE_OK'
 Get-ChildItem $msvcRoot
-Get-Item "$sdkRoot\bin\10.0.28000.0\x64\rc.exe"
+Get-Item "$sdkRoot\bin\$windowsSdkVersion\x64\rc.exe"

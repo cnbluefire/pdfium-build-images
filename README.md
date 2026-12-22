@@ -39,3 +39,9 @@ These probes establish native container build capability, not compatibility with
 `windows-toolchain` is built from that snapshot. It checks out the `depot_tools` revision from PDFium `DEPS`, installs the matching Chromium Python, GN and Ninja CIPD packages, and verifies the PDFium Clang, Rust and Rust Libclang archives by SHA-256.
 
 The `windows-upstream.yml` workflow builds both layers, pulls the toolchain snapshot in a fresh job, downloads only public upstream PDFium and its `DEPS`, and produces `pdfium.dll`, `pdfium.dll.pdb` and the toolchain manifest. The repository checkout is the only workflow source tree. No compatibility-layer source, private patch, license file or private test is included in either Docker build context.
+
+## PDFium mainline tracking
+
+`pdfium-mainline.yml` runs daily at 03:17 UTC and can also be started manually. It fetches the public PDFium mainline, reads the Windows compiler, SDK, depot_tools, GN, Ninja, Python, Clang, Rust and Libclang inputs from `DEPS` and the Windows toolchain files, then compares their deterministic fingerprint with `versions/pdfium-mainline.json`.
+
+When the fingerprint is unchanged, the workflow records the new PDFium commit in `versions/pdfium-mainline.json` without rebuilding images. When it changes, the workflow builds and publishes a versioned `windows-base` image followed by its matching `windows-toolchain` image. The toolchain build context receives the freshly parsed manifest, and the record is committed only after both image pushes succeed.
