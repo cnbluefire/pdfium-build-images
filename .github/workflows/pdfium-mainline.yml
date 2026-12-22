@@ -89,8 +89,12 @@ jobs:
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add versions/pdfium-mainline.json
-          git commit -m "Stage PDFium ${BRANCH#pdfium/} toolchain inputs"
-          git push origin "HEAD:$BRANCH"
+          if git diff --cached --quiet; then
+            echo 'The empty-image record is already staged on this branch'
+          else
+            git commit -m "Stage PDFium ${BRANCH#pdfium/} toolchain inputs"
+            git push origin "HEAD:$BRANCH"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: pdfium-toolchain-state
@@ -151,8 +155,13 @@ jobs:
             --build-arg "WINDOWS_SDK_VERSION=${{ needs.stage.outputs.windows_sdk_version }}" `
             -t $env:BASE_IMAGE windows-base
           if ($LASTEXITCODE) { throw 'Windows base image failed' }
-          docker push $env:BASE_IMAGE
-          if ($LASTEXITCODE) { throw 'Windows base image push failed' }
+          $pushed = $false
+          for ($attempt = 0; $attempt -lt 3; $attempt++) {
+            docker push $env:BASE_IMAGE
+            if ($LASTEXITCODE -eq 0) { $pushed = $true; break }
+            Start-Sleep -Seconds 15
+          }
+          if (!$pushed) { throw 'Windows base image push failed' }
 
   build-toolchain-image:
     needs: [stage, build-base-image]
@@ -197,8 +206,13 @@ jobs:
             --build-arg "VS_YEAR=${{ needs.stage.outputs.vs_year }}" `
             -t $env:TOOLCHAIN_IMAGE windows-toolchain
           if ($LASTEXITCODE) { throw 'Windows toolchain image failed' }
-          docker push $env:TOOLCHAIN_IMAGE
-          if ($LASTEXITCODE) { throw 'Windows toolchain image push failed' }
+          $pushed = $false
+          for ($attempt = 0; $attempt -lt 3; $attempt++) {
+            docker push $env:TOOLCHAIN_IMAGE
+            if ($LASTEXITCODE -eq 0) { $pushed = $true; break }
+            Start-Sleep -Seconds 15
+          }
+          if (!$pushed) { throw 'Windows toolchain image push failed' }
 
   record-images:
     needs: [stage, build-linux-image, build-base-image, build-toolchain-image]
