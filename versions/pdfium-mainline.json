@@ -24,5 +24,6 @@
     "rust_libclang_sha256": "9d15ffa27df6f62a2ab1603934e8a8e97a016290ae588a37bf756182994e9d70"
   },
   "base_image": "ghcr.io/cnbluefire/pdfium-build-images/windows-base:vs18-sdk28000",
-  "toolchain_image": "ghcr.io/cnbluefire/pdfium-build-images/windows-toolchain:deps-2a7316efaa95326c"
+  "toolchain_image": "ghcr.io/cnbluefire/pdfium-build-images/windows-toolchain:deps-2a7316efaa95326c",
+  "linux_image": ""
 }

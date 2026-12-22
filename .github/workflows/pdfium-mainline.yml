@@ -1,18 +1,10 @@
-name: Track PDFium mainline toolchain
+name: Build PDFium toolchain images from branch
 
 on:
-  schedule:
-    - cron: '17 3 * * *'
-  workflow_dispatch:
-    inputs:
-      force_rebuild:
-        description: Rebuild both Windows images even when the toolchain fingerprint is unchanged
-        required: true
-        type: boolean
-        default: false
+  create:
 
 concurrency:
-  group: pdfium-mainline
+  group: pdfium-branch-${{ github.event.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -23,24 +15,33 @@ env:
   IMAGE_NAMESPACE: ghcr.io/cnbluefire/pdfium-build-images
 
 jobs:
-  discover:
+  stage:
+    if: ${{ github.event.ref_type == 'branch' && startsWith(github.event.ref, 'pdfium/') }}
     runs-on: ubuntu-latest
     outputs:
       pdfium_revision: ${{ steps.read.outputs.pdfium_revision }}
-      toolchain_changed: ${{ steps.read.outputs.toolchain_changed }}
-      toolchain_fingerprint: ${{ steps.read.outputs.toolchain_fingerprint }}
       vs_channel: ${{ steps.read.outputs.vs_channel }}
       vs_year: ${{ steps.read.outputs.vs_year }}
       windows_sdk_version: ${{ steps.read.outputs.windows_sdk_version }}
       base_tag: ${{ steps.read.outputs.base_tag }}
       toolchain_tag: ${{ steps.read.outputs.toolchain_tag }}
+      linux_tag: ${{ steps.read.outputs.linux_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - name: Fetch PDFium mainline
+          ref: ${{ github.event.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+      - name: Validate branch and fetch PDFium
         shell: bash
-        run: git clone --depth=1 https://pdfium.googlesource.com/pdfium.git "$RUNNER_TEMP/pdfium"
+        env:
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          revision=${BRANCH#pdfium/}
+          [[ "$BRANCH" == "pdfium/$revision" && "$revision" =~ ^[0-9a-f]{40}$ ]]
+          git clone --no-checkout --filter=blob:none https://pdfium.googlesource.com/pdfium.git "$RUNNER_TEMP/pdfium"
+          git -C "$RUNNER_TEMP/pdfium" fetch --depth=1 origin "$revision"
+          git -C "$RUNNER_TEMP/pdfium" checkout --force FETCH_HEAD
       - name: Fetch the DEPS-selected Chromium build repository
         shell: bash
         run: |
@@ -55,42 +56,80 @@ jobs:
           git clone --no-checkout --filter=blob:none https://chromium.googlesource.com/chromium/src/build.git "$RUNNER_TEMP/chromium-build"
           git -C "$RUNNER_TEMP/chromium-build" fetch --depth=1 origin "$build_revision"
           git -C "$RUNNER_TEMP/chromium-build" checkout --force FETCH_HEAD
-      - name: Read DEPS and compare the toolchain fingerprint
+      - name: Parse toolchains and stage an empty-image record
         id: read
         shell: bash
         env:
-          FORCE_REBUILD: ${{ inputs.force_rebuild || 'false' }}
+          BRANCH: ${{ github.event.ref }}
         run: |
-          force_args=()
-          if [[ "$FORCE_REBUILD" == "true" ]]; then
-            force_args+=(--force-rebuild)
-          fi
           python3 .github/scripts/read-pdfium-mainline.py \
             --source "$RUNNER_TEMP/pdfium" \
             --build-source "$RUNNER_TEMP/chromium-build" \
             --current-record versions/pdfium-mainline.json \
             --output "$RUNNER_TEMP/pdfium-mainline.json" \
-            --manifest-output "$RUNNER_TEMP/toolchain-manifest.json" \
-            "${force_args[@]}" | tee "$GITHUB_OUTPUT"
+            --manifest-output "$RUNNER_TEMP/toolchain-manifest.json" | tee "$GITHUB_OUTPUT"
+          revision=${BRANCH#pdfium/}
+          echo "linux_tag=pdfium-${revision:0:12}" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          path = Path(os.environ["RUNNER_TEMP"]) / "pdfium-mainline.json"
+          state = json.loads(path.read_text())
+          state["base_image"] = ""
+          state["toolchain_image"] = ""
+          state["linux_image"] = ""
+          state.pop("toolchain_changed", None)
+          state.pop("previous_pdfium_revision", None)
+          path.write_text(json.dumps(state, indent=2) + "\n")
+          Path("versions/pdfium-mainline.json").write_text(
+              json.dumps(state, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add versions/pdfium-mainline.json
+          git commit -m "Stage PDFium ${BRANCH#pdfium/} toolchain inputs"
+          git push origin "HEAD:$BRANCH"
       - uses: actions/upload-artifact@v4
         with:
-          name: pdfium-mainline-state
+          name: pdfium-toolchain-state
           path: |
             ${{ runner.temp }}/pdfium-mainline.json
             ${{ runner.temp }}/toolchain-manifest.json
           if-no-files-found: error
 
-  build-base-image:
-    needs: discover
-    if: ${{ needs.discover.outputs.toolchain_changed == 'true' }}
-    runs-on: windows-2022
-    timeout-minutes: 75
+  build-linux-image:
+    needs: stage
+    runs-on: ubuntu-latest
     env:
-      BASE_IMAGE: ghcr.io/cnbluefire/pdfium-build-images/windows-base:${{ needs.discover.outputs.base_tag }}
+      REVISION: ${{ needs.stage.outputs.pdfium_revision }}
+      IMAGE: ghcr.io/cnbluefire/pdfium-build-images/linux-toolchain
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          ref: ${{ github.event.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and publish Linux toolchain image
+        run: |
+          docker buildx build --push \
+            --build-arg "PDFIUM_REVISION=$REVISION" \
+            -t "$IMAGE:${{ needs.stage.outputs.linux_tag }}" \
+            linux-toolchain
+
+  build-base-image:
+    needs: stage
+    runs-on: windows-2022
+    timeout-minutes: 75
+    env:
+      BASE_IMAGE: ghcr.io/cnbluefire/pdfium-build-images/windows-base:${{ needs.stage.outputs.base_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Wait for Docker engine
         shell: pwsh
         run: |
@@ -103,35 +142,36 @@ jobs:
       - name: Login to GHCR
         shell: pwsh
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u cnbluefire --password-stdin
-      - name: Build and publish the versioned Windows base image
+      - name: Build and publish Windows base image
         shell: pwsh
         run: |
           docker build --isolation=process `
-            --build-arg "VS_CHANNEL=${{ needs.discover.outputs.vs_channel }}" `
-            --build-arg "VS_YEAR=${{ needs.discover.outputs.vs_year }}" `
-            --build-arg "WINDOWS_SDK_VERSION=${{ needs.discover.outputs.windows_sdk_version }}" `
+            --build-arg "VS_CHANNEL=${{ needs.stage.outputs.vs_channel }}" `
+            --build-arg "VS_YEAR=${{ needs.stage.outputs.vs_year }}" `
+            --build-arg "WINDOWS_SDK_VERSION=${{ needs.stage.outputs.windows_sdk_version }}" `
             -t $env:BASE_IMAGE windows-base
-          if ($LASTEXITCODE) { throw 'Versioned Windows base image failed' }
+          if ($LASTEXITCODE) { throw 'Windows base image failed' }
           docker push $env:BASE_IMAGE
-          if ($LASTEXITCODE) { throw 'Versioned Windows base image push failed' }
+          if ($LASTEXITCODE) { throw 'Windows base image push failed' }
 
   build-toolchain-image:
-    needs: [discover, build-base-image]
-    if: ${{ always() && needs.discover.outputs.toolchain_changed == 'true' && needs.build-base-image.result == 'success' }}
+    needs: [stage, build-base-image]
+    if: ${{ needs.build-base-image.result == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 45
     env:
-      BASE_IMAGE: ghcr.io/cnbluefire/pdfium-build-images/windows-base:${{ needs.discover.outputs.base_tag }}
-      TOOLCHAIN_IMAGE: ghcr.io/cnbluefire/pdfium-build-images/windows-toolchain:${{ needs.discover.outputs.toolchain_tag }}
+      BASE_IMAGE: ghcr.io/cnbluefire/pdfium-build-images/windows-base:${{ needs.stage.outputs.base_tag }}
+      TOOLCHAIN_IMAGE: ghcr.io/cnbluefire/pdfium-build-images/windows-toolchain:${{ needs.stage.outputs.toolchain_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          ref: ${{ github.event.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@v4
         with:
-          name: pdfium-mainline-state
+          name: pdfium-toolchain-state
           path: state
-      - name: Install the mainline toolchain manifest into the build context
+      - name: Install the parsed toolchain manifest
         shell: pwsh
         run: Copy-Item state\toolchain-manifest.json windows-toolchain\toolchain-manifest.json -Force
       - name: Wait for Docker engine
@@ -146,78 +186,52 @@ jobs:
       - name: Login to GHCR
         shell: pwsh
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u cnbluefire --password-stdin
-      - name: Pull the versioned Windows base image
+      - name: Pull the Windows base image
         shell: pwsh
         run: docker pull $env:BASE_IMAGE
-      - name: Build and publish the versioned PDFium toolchain image
+      - name: Build and publish Windows toolchain image
         shell: pwsh
         run: |
-          docker build --isolation=process `
-            --build-arg "BASE_IMAGE=$env:BASE_IMAGE" `
-            --build-arg "VS_CHANNEL=${{ needs.discover.outputs.vs_channel }}" `
-            --build-arg "VS_YEAR=${{ needs.discover.outputs.vs_year }}" `
+          docker build --isolation=process --build-arg "BASE_IMAGE=$env:BASE_IMAGE" `
+            --build-arg "VS_CHANNEL=${{ needs.stage.outputs.vs_channel }}" `
+            --build-arg "VS_YEAR=${{ needs.stage.outputs.vs_year }}" `
             -t $env:TOOLCHAIN_IMAGE windows-toolchain
-          if ($LASTEXITCODE) { throw 'Versioned PDFium toolchain image failed' }
+          if ($LASTEXITCODE) { throw 'Windows toolchain image failed' }
           docker push $env:TOOLCHAIN_IMAGE
-          if ($LASTEXITCODE) { throw 'Versioned PDFium toolchain image push failed' }
+          if ($LASTEXITCODE) { throw 'Windows toolchain image push failed' }
 
-  record-mainline:
-    needs: [discover, build-base-image, build-toolchain-image]
-    if: >-
-      ${{
-        always() &&
-        needs.discover.result == 'success' &&
-        (
-          needs.discover.outputs.toolchain_changed != 'true' ||
-          (
-            needs.build-base-image.result == 'success' &&
-            needs.build-toolchain-image.result == 'success'
-          )
-        )
-      }}
+  record-images:
+    needs: [stage, build-linux-image, build-base-image, build-toolchain-image]
+    if: ${{ needs.build-linux-image.result == 'success' && needs.build-toolchain-image.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.ref }}
           token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: pdfium-mainline-state
-          path: state
-      - name: Write the mainline record
+      - name: Fill published image references
         shell: bash
         env:
-          IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
-          TOOLCHAIN_CHANGED: ${{ needs.discover.outputs.toolchain_changed }}
-          BASE_TAG: ${{ needs.discover.outputs.base_tag }}
-          TOOLCHAIN_TAG: ${{ needs.discover.outputs.toolchain_tag }}
+          BRANCH: ${{ github.event.ref }}
+          BASE_TAG: ${{ needs.stage.outputs.base_tag }}
+          TOOLCHAIN_TAG: ${{ needs.stage.outputs.toolchain_tag }}
+          LINUX_TAG: ${{ needs.stage.outputs.linux_tag }}
         run: |
           python3 - <<'PY'
           import json
           import os
           from pathlib import Path
-
-          state_path = Path('state/pdfium-mainline.json')
-          state = json.loads(state_path.read_text())
-          if os.environ['TOOLCHAIN_CHANGED'] == 'true':
-              state['base_image'] = f"{os.environ['IMAGE_NAMESPACE']}/windows-base:{os.environ['BASE_TAG']}"
-              state['toolchain_image'] = f"{os.environ['IMAGE_NAMESPACE']}/windows-toolchain:{os.environ['TOOLCHAIN_TAG']}"
-          for key in ('toolchain_changed', 'previous_pdfium_revision'):
-              state.pop(key, None)
-          Path('versions/pdfium-mainline.json').write_text(
-              json.dumps(state, indent=2) + '\n', encoding='utf-8'
+          state = json.loads(Path("versions/pdfium-mainline.json").read_text())
+          namespace = "ghcr.io/cnbluefire/pdfium-build-images"
+          state["base_image"] = f"{namespace}/windows-base:{os.environ['BASE_TAG']}"
+          state["toolchain_image"] = f"{namespace}/windows-toolchain:{os.environ['TOOLCHAIN_TAG']}"
+          state["linux_image"] = f"{namespace}/linux-toolchain:{os.environ['LINUX_TAG']}"
+          Path("versions/pdfium-mainline.json").write_text(
+              json.dumps(state, indent=2) + "\n", encoding="utf-8"
           )
           PY
-      - name: Commit the PDFium mainline record
-        shell: bash
-        run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add versions/pdfium-mainline.json
-          if git diff --cached --quiet; then
-            echo 'Mainline record is already current'
-            exit 0
-          fi
-          git commit -m "Track PDFium mainline ${{ needs.discover.outputs.pdfium_revision }}"
-          git push origin HEAD:main
+          git commit -m "Publish PDFium toolchain image references"
+          git push origin "HEAD:$BRANCH"

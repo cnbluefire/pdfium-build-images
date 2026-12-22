@@ -40,8 +40,16 @@ These probes establish native container build capability, not compatibility with
 
 The `windows-upstream.yml` workflow builds both layers, pulls the toolchain snapshot in a fresh job, downloads only public upstream PDFium and its `DEPS`, and produces `pdfium.dll`, `pdfium.dll.pdb` and the toolchain manifest. The repository checkout is the only workflow source tree. No compatibility-layer source, private patch, license file or private test is included in either Docker build context.
 
-## PDFium mainline tracking
+## PDFium branch builds
 
-`pdfium-mainline.yml` runs daily at 03:17 UTC and can also be started manually. It fetches the public PDFium mainline, reads the Windows compiler, SDK, depot_tools, GN, Ninja, Python, Clang, Rust and Libclang inputs from `DEPS` and the Windows toolchain files, then compares their deterministic fingerprint with `versions/pdfium-mainline.json`.
+`pdfium-mainline.yml` is triggered only by creation of a branch named
+`pdfium/<40-hex-commit>`. Other branch names do not start a build. The first
+job checks out that branch, fetches the requested public PDFium commit, reads
+the Windows toolchain and PDFium `DEPS`, and commits the parsed record to the
+same branch with `base_image`, `toolchain_image` and `linux_image` empty.
 
-When the fingerprint is unchanged, the workflow records the new PDFium commit in `versions/pdfium-mainline.json` without rebuilding images. When it changes, the workflow builds and publishes a versioned `windows-base` image followed by its matching `windows-toolchain` image. The toolchain build context receives the freshly parsed manifest, and the record is committed only after both image pushes succeed.
+Linux and Windows images are then built and pushed from that staged commit.
+Only after both image pipelines succeed does the final job fill all three
+image references in `versions/pdfium-mainline.json` and push the second commit
+to the same branch. If an image build fails, the branch deliberately retains
+the parsed inputs and empty image fields, making the incomplete state visible.
