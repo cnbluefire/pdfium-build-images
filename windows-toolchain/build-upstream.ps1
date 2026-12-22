@@ -51,6 +51,7 @@ is_debug = false
 target_os = "win"
 target_cpu = "x64"
 is_component_build = true
+use_clang_modules = false
 pdf_is_standalone = true
 pdf_enable_v8 = true
 pdf_enable_xfa = false

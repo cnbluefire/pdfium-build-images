@@ -87,6 +87,9 @@ jobs:
     if: ${{ always() && needs.build-toolchain-image.result == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Wait for Docker engine
         shell: pwsh
@@ -121,7 +124,16 @@ jobs:
       - name: Verify output and disk usage
         shell: pwsh
         run: |
+          foreach ($file in 'pdfium.dll', 'pdfium.dll.pdb', 'toolchain-manifest.json') {
+            $artifact = Get-Item -ErrorAction Stop "$env:RUNNER_TEMP\pdfium-upstream-output\$file"
+            if ($artifact.Length -eq 0) { throw "Empty output: $file" }
+          }
           Get-ChildItem "$env:RUNNER_TEMP\pdfium-upstream-output" -Force
           Get-FileHash "$env:RUNNER_TEMP\pdfium-upstream-output\*"
           Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
           docker system df
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-pdfium-windows-x64
+          path: ${{ runner.temp }}/pdfium-upstream-output/
+          if-no-files-found: error
