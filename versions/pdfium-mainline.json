@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "pdfium_revision": "f318eb2d9bd1c8fa0d5630431fffe0fb02ce1d96",
+  "pdfium_revision": "2be387ab2df44893ceeafda0a692c20c48bad941",
   "build_revision": "ea8025d38ce87efc45b6fded51b634657194fc6e",
   "v8_revision": "b58c7f63663625fb2b714af22eb8ce4821cc4a03",
   "toolchain_fingerprint": "a143c6c70a149db12c2726fcd49edd00d0d9f1ef267a1f29ece3790b63237d2d",
@@ -23,7 +23,7 @@
     "rust_libclang_archive": "Win/rust-libclang-b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995-1-llvmorg-24-init-22876-g87a9299d.tar.xz",
     "rust_libclang_sha256": "9d15ffa27df6f62a2ab1603934e8a8e97a016290ae588a37bf756182994e9d70"
   },
-  "base_image": "ghcr.io/cnbluefire/pdfium-build-images/windows-base:vs18-sdk28000",
-  "toolchain_image": "ghcr.io/cnbluefire/pdfium-build-images/windows-toolchain:deps-2a7316efaa95326c",
+  "base_image": "",
+  "toolchain_image": "",
   "linux_image": ""
 }
